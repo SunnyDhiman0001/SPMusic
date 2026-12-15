@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
+import '../../../../core/utils/song_selection.dart';
 import '../../../../core/theme/app_decor.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/local_artwork.dart';
 import '../../../../core/widgets/now_playing_bars.dart';
 import '../../../music/domain/entities/song_entity.dart';
+import '../../../music/presentation/widgets/song_actions_sheet.dart';
 
 class SearchSongTile extends StatelessWidget {
   const SearchSongTile({
@@ -47,7 +50,20 @@ class SearchSongTile extends StatelessWidget {
     return '$minutes:$seconds';
   }
 
-  Widget _leading(BorderRadius radius) {
+  Widget _leading(BorderRadius radius, {required bool inSelection, required bool picked, required Color accent}) {
+    if (inSelection) {
+      return SizedBox(
+        width: _artworkSize,
+        height: _artworkSize,
+        child: Center(
+          child: Icon(
+            picked ? LucideIcons.circle_check : LucideIcons.circle,
+            color: picked ? accent : null,
+            size: 28,
+          ),
+        ),
+      );
+    }
     final artwork = LocalArtwork(
       kind: ArtworkKind.song,
       id: song.artworkId,
@@ -74,32 +90,49 @@ class SearchSongTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: SongSelection.instance,
+      builder: (context, _) => _buildTile(context, SongSelection.instance),
+    );
+  }
+
+  Widget _buildTile(BuildContext context, SongSelection selection) {
     final decor = context.decor;
     final theme = Theme.of(context);
+    final inSelection = selection.active;
+    final picked = selection.isSelected(song.id);
 
     // Every row gets the same inset and (transparent) border shape, so the
     // current row's glass highlight lines up with the others.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
       child: ListTile(
-        onTap: onTap,
+        onTap: inSelection ? () => selection.toggle(song.id) : onTap,
+        onLongPress: inSelection ? () => selection.toggle(song.id) : () => showSongActionsSheet(context, song),
         selected: selected,
         selectedTileColor: selectedTileColor,
         selectedColor: theme.colorScheme.onSurface,
-        tileColor: isCurrent ? decor.glassSurface : null,
+        tileColor: (isCurrent || picked) ? decor.glassSurface : null,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.lgRadius,
-          side: BorderSide(color: isCurrent ? decor.glassBorder : Colors.transparent),
+          side: BorderSide(
+            color: picked ? decor.accent : (isCurrent ? decor.glassBorder : Colors.transparent),
+          ),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        leading: _leading(leadingBorderRadius ?? AppRadius.smRadius),
+        leading: _leading(
+          leadingBorderRadius ?? AppRadius.smRadius,
+          inSelection: inSelection,
+          picked: picked,
+          accent: decor.accent,
+        ),
         title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
           '${song.artist} · ${_formatDuration(song.duration)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: trailing,
+        trailing: inSelection ? null : trailing,
       ),
     );
   }

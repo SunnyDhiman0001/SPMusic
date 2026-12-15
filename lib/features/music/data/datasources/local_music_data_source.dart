@@ -61,6 +61,10 @@ class LocalMusicDataSourceImpl implements LocalMusicDataSource {
           rawSong.isNotification == true) {
         continue;
       }
+      // Header-only files (e.g. a 44-byte WAV with no samples) have no audio.
+      // ExoPlayer "plays" them instantly and then stalls on the next queue
+      // item, so they must never reach the player.
+      if ((rawSong.duration ?? 0) <= 0 && rawSong.size < _minPlayableBytes) continue;
       // MediaStore can list one physical file more than once.
       if (!seenPaths.add(rawSong.data)) continue;
 
@@ -141,6 +145,9 @@ class LocalMusicDataSourceImpl implements LocalMusicDataSource {
     _artists = artists;
     _playlists = playlists;
   }
+
+  /// Zero-duration files smaller than this hold no audio, only a header.
+  static const _minPlayableBytes = 10 * 1024;
 
   static String _parentDirectory(String filePath) {
     final index = filePath.lastIndexOf('/');

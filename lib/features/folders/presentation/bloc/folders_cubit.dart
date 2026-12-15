@@ -110,11 +110,26 @@ class FolderSongsError extends FolderSongsState {
 }
 
 class FolderSongsCubit extends Cubit<FolderSongsState> {
-  FolderSongsCubit(this._repository) : super(const FolderSongsLoading());
+  FolderSongsCubit(this._repository, {Stream<void>? libraryChanges}) : super(const FolderSongsLoading()) {
+    // A song was deleted elsewhere: reload the open folder without a loading flash.
+    _changesSubscription = libraryChanges?.listen((_) {
+      final path = _folderPath;
+      if (path != null) unawaited(load(path));
+    });
+  }
 
   final FolderRepository _repository;
+  StreamSubscription<void>? _changesSubscription;
+  String? _folderPath;
+
+  @override
+  Future<void> close() async {
+    await _changesSubscription?.cancel();
+    return super.close();
+  }
 
   Future<void> load(String folderPath, {bool rescan = false}) async {
+    _folderPath = folderPath;
     try {
       if (rescan) await _repository.refresh();
       emit(FolderSongsLoaded(await _repository.getSongsInFolder(folderPath)));

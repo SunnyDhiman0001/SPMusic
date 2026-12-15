@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../music/domain/entities/album_entity.dart';
 import '../../../music/domain/entities/artist_entity.dart';
@@ -9,18 +11,33 @@ import 'search_state.dart';
 const _maxRecentSearches = 8;
 
 class SearchCubit extends Cubit<SearchState> {
-  SearchCubit(this._repository) : super(const SearchIdle());
+  SearchCubit(this._repository, {Stream<void>? libraryChanges}) : super(const SearchIdle()) {
+    // A song was deleted elsewhere: refresh visible results without a loading flash.
+    _changesSubscription = libraryChanges?.listen((_) {
+      final query = _lastQuery;
+      if (query != null && state is SearchLoaded) unawaited(search(query, silent: true));
+    });
+  }
 
   final MusicRepository _repository;
+  StreamSubscription<void>? _changesSubscription;
+  String? _lastQuery;
 
-  Future<void> search(String query) async {
+  @override
+  Future<void> close() async {
+    await _changesSubscription?.cancel();
+    return super.close();
+  }
+
+  Future<void> search(String query, {bool silent = false}) async {
     final trimmed = query.trim();
+    _lastQuery = trimmed.isEmpty ? null : trimmed;
     if (trimmed.isEmpty) {
       emit(SearchIdle(recentSearches: state.recentSearches));
       return;
     }
 
-    emit(SearchLoading(recentSearches: state.recentSearches));
+    if (!silent) emit(SearchLoading(recentSearches: state.recentSearches));
     try {
       final results = await Future.wait([
         _repository.searchSongs(trimmed),
