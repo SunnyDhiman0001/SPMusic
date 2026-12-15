@@ -79,6 +79,44 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   Future<void> seek(Duration position) => _repository.seek(position);
 
+  /// Songs were deleted from the device: drop them from the queue so
+  /// playback never lands on a missing file. If the current song is gone,
+  /// playback moves to the song that followed it (or stops when none are left).
+  Future<void> onSongsDeleted(Set<String> songIds) async {
+    final queue = state.queue;
+    if (!queue.any((song) => songIds.contains(song.id))) return;
+
+    final currentIndex = state.currentIndex;
+    final currentDeleted = state.currentSong != null && songIds.contains(state.currentSong!.id);
+    final wasPlaying = state.isPlaying;
+    final position = state.position;
+
+    final remaining = [for (final song in queue) if (!songIds.contains(song.id)) song];
+    if (remaining.isEmpty) {
+      // Invalidate any in-flight load, then silence the engine.
+      _requestId++;
+      _loading = false;
+      await _repository.stop();
+      emit(PlayerState(isShuffle: state.isShuffle, repeatMode: state.repeatMode));
+      return;
+    }
+
+    // Kept songs before the current one = the current song's new index (or the
+    // index of its successor when the current song itself was deleted).
+    var newIndex = 0;
+    for (var i = 0; i < queue.length && i < currentIndex; i++) {
+      if (!songIds.contains(queue[i].id)) newIndex++;
+    }
+    newIndex = math.min(newIndex, remaining.length - 1);
+
+    await _play(remaining, newIndex);
+    if (!currentDeleted) {
+      // Same song, rebuilt queue: put the listener back where they were.
+      await _repository.seek(position);
+      if (!wasPlaying) await _repository.pause();
+    }
+  }
+
   Future<void> skipNext({bool auto = false}) async {
     final queue = _queue;
     final current = _index;

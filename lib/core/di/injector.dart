@@ -13,6 +13,7 @@ import '../../features/music/data/datasources/local_music_data_source.dart';
 import '../../features/music/data/repositories/music_repository_impl.dart';
 import '../../features/music/data/services/local_storage_service.dart';
 import '../../features/music/data/services/music_permission_service.dart';
+import '../../features/music/data/services/song_deletion_service.dart';
 import '../../features/music/domain/repositories/music_repository.dart';
 import '../../features/player/data/repositories/player_repository_impl.dart';
 import '../../features/player/data/services/audio_player_service.dart';
@@ -37,9 +38,12 @@ Future<void> setupInjector() async {
   sl.registerLazySingleton<MusicRepository>(
     () => MusicRepositoryImpl(sl(), sl(), folderFilter: sl<FolderFilter>()),
   );
+  sl.registerLazySingleton<SongDeletionService>(
+    () => SongDeletionService(sl(), sl<LibraryChangeNotifier>()),
+  );
   sl.registerLazySingleton<FolderRepository>(() => FolderRepositoryImpl(sl(), sl(), sl()));
   sl.registerFactory<FoldersCubit>(() => FoldersCubit(sl(), sl()));
-  sl.registerFactory<FolderSongsCubit>(() => FolderSongsCubit(sl()));
+  sl.registerFactory<FolderSongsCubit>(() => FolderSongsCubit(sl(), libraryChanges: sl<LibraryChangeNotifier>().changes));
   sl.registerFactory<HomeCubit>(
     () => HomeCubit(sl(), sl(), libraryChanges: sl<LibraryChangeNotifier>().changes),
   );
@@ -67,7 +71,7 @@ Future<void> setupInjector() async {
     () => PlayerCubit(sl(), onPlaybackStarted: sl<RecentlyPlayedCubit>().onSongStarted),
   );
 
-  sl.registerFactory<SearchCubit>(() => SearchCubit(sl()));
+  sl.registerFactory<SearchCubit>(() => SearchCubit(sl(), libraryChanges: sl<LibraryChangeNotifier>().changes));
 
-  sl.registerFactory<PlaylistCubit>(() => PlaylistCubit(sl()));
+  sl.registerFactory<PlaylistCubit>(() => PlaylistCubit(sl(), libraryChanges: sl<LibraryChangeNotifier>().changes));
 }

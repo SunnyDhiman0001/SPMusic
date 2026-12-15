@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show exit;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart' as ja;
@@ -151,6 +152,16 @@ class SpAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> onTaskRemoved() async {
-    if (!_player.playing) await stop();
+    // App swiped from Recents: stop playback, drop the notification and
+    // let the foreground service shut down.
+    // Hard deadline first: kill the process even if stop() hangs or throws
+    // (the native service may already be gone, leaving its call unanswered).
+    Timer(const Duration(milliseconds: 1500), () => exit(0));
+    try {
+      await stop().timeout(const Duration(milliseconds: 1000));
+    } catch (_) {}
+    // Let the notification clear, then kill the process so nothing lingers.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    exit(0);
   }
 }

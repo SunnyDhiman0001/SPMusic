@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'core/di/injector.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/selection_action_bar.dart';
 import 'features/equalizer/presentation/bloc/equalizer_cubit.dart';
 import 'features/favorites/presentation/bloc/favorites_cubit.dart';
 import 'features/player/data/services/just_audio_player_service.dart';
@@ -54,6 +55,7 @@ class SpMusicApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
         routerConfig: AppRouter.router,
+        builder: (context, child) => SelectionActionBarHost(child: child),
       ),
     );
   }
